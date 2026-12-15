@@ -33,7 +33,8 @@
 
 ## Материалы прошлых этапов
 
-- Требования ОМ1 и решения ОМ2 перенесены в рабочие документы выше.
+- [ОМ1. Требования](materials/OM1.pdf)
+- [ОМ2. Проектирование решения](materials/OM2.pdf)
 - [C1](materials/diagrams/01-C1.drawio), [C2 вариант А](materials/diagrams/02-C2-A.drawio), [C2 вариант Б](materials/diagrams/03-C2-B.drawio), [Sequence (Draw.io)](materials/diagrams/04-Sequence.drawio), [Sequence (PlantUML)](materials/diagrams/04-Sequence.puml), [ERD](materials/diagrams/05-ERD.drawio)
 
 Для реализации прототипа ориентируйся на актуальные правила в docs. Материалы ОМ1 и ОМ2 нужны для контекста и сохранения истории решений.
