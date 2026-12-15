@@ -1,0 +1,62 @@
+@startuml
+hide footbox
+title MOB-02. Sequence - оформление корпоративной поездки
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Сотрудник" as E
+participant "Mobile App" as App
+participant "Backend / API" as API
+participant "Корп. модуль" as Access
+database "SQL: права и согласия" as DB
+participant "Тарифы / лимиты" as Rules
+participant "Платежи" as Pay
+participant "История поездок" as Trips
+database "Audit log (SQL)" as Audit
+
+E -> App : Выбирает корпоративную поездку и company_id
+App -> API : REST / sync: prepareTrip(data, company_id)
+API -> Access : sync: checkAccess(user_id, company_id)
+Access -> DB : SQL: getMembershipAndConsent(user_id, company_id)
+DB --> Access : status, consent, version
+
+alt Нет активной связи или согласия
+    Access --> API : DENY(reason)
+    API -> Audit : SQL: record(denied, user_id, company_id, reason)
+    API --> App : 403, причина, можно продолжить как личную
+else Доступ подтвержден
+    Access --> API : ALLOW
+    API -> Rules : API / sync: checkLimits(company_id, trip_data)
+    alt Лимит нарушен или проверка недоступна
+        Rules --> API : DENY(reason) / timeout
+        API -> Audit : SQL: record(rule_failure, reason)
+        API --> App : 409 / 503, корпоративная оплата недоступна
+    else Поездка разрешена
+        Rules --> API : ALLOW(policy_version)
+        API -> Trips : API / sync: createDraft(user_id, company_id, trip_data)
+        Trips --> API : trip_id, status=draft
+        API -> Pay : API / sync: pay(trip_id, company_id, idempotency_key)
+        alt Оплата не подтверждена
+            Pay --> API : failed / pending
+            API -> Trips : markPaymentState(trip_id, failed / pending)
+            API -> Audit : SQL: record(payment_state, trip_id)
+            API --> App : Не показывать экран успеха
+        else Оплата прошла
+            Pay --> API : succeeded, payment_id
+            API -> Trips : updateTrip(trip_id, corporate, company_id, paid)
+            Trips --> API : trip_id, paid
+            API -> Audit : SQL: record(success, trip_id, payment_id)
+            API --> App : 200, trip_id, status=paid
+            App --> E : Показывает успешную поездку
+        end
+    end
+end
+
+note over API, Trips
+Если статус платежа неизвестен или сохранение не удалось,
+успех пользователю не показываем до сверки состояния.
+Повторный запрос оплаты защищен idempotency_key.
+end note
+@enduml
